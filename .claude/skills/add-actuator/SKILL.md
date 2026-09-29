@@ -21,7 +21,7 @@ Add pico-actuator health/info endpoints for: $ARGUMENTS
 
 1. **Add dependency** to `pyproject.toml`:
    ```toml
-   "pico-actuator>=0.2.1",
+   "pico-actuator>=0.2.2",
    ```
    The endpoints appear with zero config — pico-boot auto-discovers the module.
 
