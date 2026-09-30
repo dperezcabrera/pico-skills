@@ -98,7 +98,7 @@ requires-python = ">=3.11"
 dependencies = [
     "pico-ioc>=2.5.1",
     "pico-boot>=0.2.1",
-    # "pico-fastapi>=0.4.2",
+    # "pico-fastapi>=0.4.3",
     # "pico-sqlalchemy>=0.5.3",
     # "pico-celery>=0.2.4",
     # "pico-pydantic>=0.2.4",
