@@ -170,51 +170,31 @@ auth_client:
 
 ## Post-Quantum (ML-DSA) Authentication
 
-Enable ML-DSA-65 / ML-DSA-87 post-quantum JWT verification:
-
-```bash
-pip install pico-client-auth[pqc]
-```
+ML-DSA-65 and ML-DSA-87 (RFC 9964) are verified out of the box with `cryptography`: nothing to build and no extra (pico-client-auth 0.8.0+). By default `ML-DSA-87`, `ML-DSA-65` and `RS256` are accepted. When the issuer signs only post-quantum tokens, close the classical path:
 
 ```yaml
-# application.yaml
 auth_client:
   issuer: https://auth.example.com
   audience: my-api
   accepted_algorithms:
-    - RS256
-    - ML-DSA-65
+    - ML-DSA-87
 ```
 
-ML-DSA tokens use the `AKP` JWK key type with base64url-encoded raw public keys (per draft-ietf-cose-dilithium). The `TokenValidator` automatically dispatches ML-DSA tokens to `pqc_jwt` (liboqs) and RS256 tokens to PyJWT.
+ML-DSA keys in the JWKS must declare `kty: AKP`, the same `alg` as the token, and `pub` (base64url raw public key).
 
-JWKS response with ML-DSA key:
-
-```json
-{
-  "keys": [
-    {"kty": "AKP", "kid": "pqc-key-1", "alg": "ML-DSA-65", "pub": "<base64url>"}
-  ]
-}
-```
-
-Supported algorithms: `ML-DSA-65` (NIST Level 3), `ML-DSA-87` (NIST Level 5).
-
-When `liboqs-python` is not installed, ML-DSA tokens are rejected with `AuthConfigurationError`. RS256 continues to work without liboqs.
+An ML-DSA-87 token is about 6.5 KB: check header limits in proxies.
 
 ### Testing PQC
 
-PQC tests skip gracefully without liboqs via `pytest.importorskip("oqs")`:
+`load_keys` gives real keys for tests, in memory:
 
 ```python
-def test_pqc_token(mldsa65_keypair, make_pqc_token):
-    oqs = pytest.importorskip("oqs")
-    public_key, secret_key = mldsa65_keypair
-    token = make_pqc_token(secret_key, algorithm="ML-DSA-65")
-    # ... test with token
-```
+from pico_client_auth import load_keys
 
-Run PQC tests in Docker: `make pqc-test`
+key = load_keys("ML-DSA-87", "")[0]
+token = key.sign({"sub": "u1", "iss": "https://auth.example.com", "aud": "my-api", "exp": 4_000_000_000})
+jwks = {"keys": [key.jwk]}  # serve this from your fake JWKSClient
+```
 
 ## Checklist
 
@@ -225,4 +205,4 @@ Run PQC tests in Docker: `make pqc-test`
 - [ ] `SecurityContext.require()` used in services (not just controllers)
 - [ ] Custom `RoleResolver` registered if token structure differs from default
 - [ ] Tests use RSA keypair fixture and `make_token` factory
-- [ ] If PQC: `accepted_algorithms` includes ML-DSA variant, `pqc` extra installed
+- [ ] If the issuer is post-quantum: `accepted_algorithms` lists only ML-DSA

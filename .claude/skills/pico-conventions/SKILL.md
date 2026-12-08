@@ -204,13 +204,12 @@ Auth is enabled by default on all routes. Use `@allow_anonymous` to opt out.
 | `audience` | `str` | `""` | Expected JWT audience |
 | `jwks_ttl_seconds` | `int` | `300` | JWKS cache TTL |
 | `jwks_endpoint` | `str` | `""` | Custom JWKS URL (defaults to `{issuer}/api/v1/auth/jwks`) |
-| `accepted_algorithms` | `tuple[str, ...]` | `("RS256",)` | Accepted JWT algorithms (`RS256`, `ML-DSA-65`, `ML-DSA-87`) |
+| `accepted_algorithms` | `tuple[str, ...]` | `("ML-DSA-87", "ML-DSA-65", "RS256")` | Accepted JWT algorithms |
 
-Post-quantum ML-DSA support (optional `pqc` extra, requires `liboqs-python`):
-- `ML-DSA-65` (NIST Level 3) and `ML-DSA-87` (NIST Level 5)
-- Add to `accepted_algorithms` to enable; RS256 tokens continue to work alongside
-- JWK key type: `AKP` with `pub` field (base64url raw public key bytes)
-- Install: `pip install pico-client-auth[pqc]`
+Post-quantum ML-DSA (RFC 9964) needs nothing extra since 0.8.0 (`cryptography`, no liboqs):
+- JWK key type `AKP`, with the token's `alg` and `pub` (base64url raw public key)
+- Restrict `accepted_algorithms` to `ML-DSA-87` to refuse classical tokens
+- Issuers: `load_keys(algorithm, key_dir)` returns `SigningKey` objects (`sign`, `verify`, `jwk`, `kid`); the first one signs, the rest only verify
 
 Custom role resolver (overrides default automatically via `on_missing_selector`):
 
@@ -223,12 +222,13 @@ class MyRoleResolver:
 
 ## pico-server-auth
 
-Embeddable auth server, auto-discovered by pico-boot. Exposes
-`POST /auth/challenge`, `POST /auth/wallet` (wallet login: ML-DSA-65, Ed25519,
-secp256k1), `POST /auth/login` (password), `GET /auth/jwks`. Configure under
-the `server_auth:` prefix (`issuer`, `audience`, `auto_create_admin`,
-`challenge_ttl_seconds`, `supported_wallet_algorithms`). Pair with
-pico-client-auth: `auth_client.issuer` must match `server_auth.issuer`.
+Embeddable auth server, auto-discovered by pico-boot. Under `/api/v1/auth`:
+`POST /challenge` and `POST /sign-in` (wallet login: ML-DSA-65/87; Ed25519 and
+secp256k1 opt-in; `address` = SHA-256 hex of the public key), `POST /login`
+(password), `GET /jwks`. Signs `ML-DSA-87` by default (`algorithm`, `key_dir`).
+Configure under the `server_auth:` prefix (`issuer`, `audience`,
+`auto_create_admin`, `challenge_ttl_seconds`, `supported_wallet_algorithms`).
+Pair with pico-client-auth: `auth_client.issuer` and `audience` must match.
 
 ## pico-actuator
 
